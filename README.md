@@ -1,10 +1,10 @@
 <p align="center">
-  <a href="https://holtdroid.github.io/configuration/emulator/"><img src="https://github.com/holtdroid/.github/raw/main/profile/assets/social-holtdroid-redroid.png" alt="Redroid images — Android in a container for Holtdroid sessions"></a>
+  <a href="https://holtdroid.dev/configuration/emulator/"><img src="https://github.com/holtdroid/.github/raw/main/profile/assets/social-holtdroid-redroid.png" alt="Redroid images — Android in a container for Holtdroid sessions"></a>
 </p>
 
 <p align="center">
   Part of <a href="https://github.com/holtdroid/holtdroid"><b>Holtdroid</b></a> ·
-  <a href="https://holtdroid.github.io/configuration/emulator/">Documentation</a> ·
+  <a href="https://holtdroid.dev/configuration/emulator/">Documentation</a> ·
   <a href="https://github.com/holtdroid">All repositories</a>
 </p>
 
@@ -12,14 +12,14 @@
 container) prepared for [Holtdroid](https://github.com/holtdroid/holtdroid)
 sessions, one image per Android version:
 
-| Tag | redroid base | ARM64 translation from |
-|-----|--------------|------------------------|
-| `16` | `redroid/redroid:16.0.0-latest` | emulator image `x86_64-36_r07` (`libndk_translation` + berberis) |
-| `15` | `redroid/redroid:15.0.0-latest` | emulator image `x86_64-35_r09` (`libndk_translation` + berberis) |
-| `14` | `redroid/redroid:14.0.0-latest` | `x86_64-34_r14` (`libndk_translation`) |
-| `13` | `redroid/redroid:13.0.0-latest` | `x86_64-33_r15` (`libndk_translation`; r16 and later ship no translation) |
-| `12` | `redroid/redroid:12.0.0-latest` | `x86_64-32_r08` (`libndk_translation`) |
-| `11` | `redroid/redroid:11.0.0-latest` | `x86_64-30_r16` (`libndk_translation`; the image has no `ro.ndk_translation.version`) |
+| Tag | Platforms | redroid base (amd64 / arm64) | ARM64 translation (amd64 only) |
+|-----|-----------|------------------------------|--------------------------------|
+| `16` | `linux/amd64`, `linux/arm64` | `16.0.0-latest` / `16.0.0_64only-latest` | `x86_64-36_r07` (`libndk_translation` + berberis) |
+| `15` | `linux/amd64`, `linux/arm64` | `15.0.0-latest` / `15.0.0_64only-latest` | `x86_64-35_r09` (`libndk_translation` + berberis) |
+| `14` | `linux/amd64`, `linux/arm64` | `14.0.0-latest` / `14.0.0_64only-latest` | `x86_64-34_r14` (`libndk_translation`) |
+| `13` | `linux/amd64`, `linux/arm64` | `13.0.0-latest` / `13.0.0_64only-latest` | `x86_64-33_r15` (`libndk_translation`; r16 and later ship no translation) |
+| `12` | `linux/amd64`, `linux/arm64` | `12.0.0-latest` / `12.0.0_64only-latest` | `x86_64-32_r08` (`libndk_translation`) |
+| `11` | `linux/amd64` | `11.0.0-latest` | `x86_64-30_r16` (`libndk_translation`; the image has no `ro.ndk_translation.version`) |
 
 Each is published as `ghcr.io/holtdroid/holtdroid-redroid:<version>` and
 `:<version>-<commit sha>`; `:main` is the same as `:15`. The pins (base image
@@ -228,7 +228,14 @@ What the image changes on top of redroid:
   screen has no search bar. Holtdroid's agent clears the home screen and
   pins the app under test on it (Holtdroid decision #126).
 
-The image is `linux/amd64` only.
+Android 12–16 publish `linux/amd64` and `linux/arm64` multi-arch images.
+The `linux/arm64` builds use redroid's `_64only` base images (`arm64-v8a` only,
+no `libndk_translation`, no Mesa Intel/AMD Vulkan drivers) so they boot on
+modern 64-bit-only ARM64 CPUs without AArch32 EL0 support (Apple Silicon, AWS
+Graviton 3/4, Ampere, Raspberry Pi 5). Android 11 is `linux/amd64` only because
+AOSP 11's audio and media HALs are 32-bit ARM only. `/holtdroid-redroid-init`
+also creates `/dev/loop0..511` when the container runtime did not pre-populate
+them (Docker without an NRI plugin on hosts with lazy loop device creation).
 
 ## Running it
 

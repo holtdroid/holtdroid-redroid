@@ -54,8 +54,13 @@ func main() {
 		fmt.Fprintln(os.Stderr, "holtdroid-redroid-init:", err)
 		os.Exit(1)
 	}
+	ensureLoopDevices()
 	if err := exec.Command("/proc/self/exe", "--guard").Start(); err != nil {
 		fmt.Fprintln(os.Stderr, "holtdroid-redroid-init: start guard:", err)
+		os.Exit(1)
+	}
+	if err := confineAndroid(); err != nil {
+		fmt.Fprintln(os.Stderr, "holtdroid-redroid-init:", err)
 		os.Exit(1)
 	}
 	args := append([]string{"/init"}, os.Args[1:]...)
@@ -198,6 +203,28 @@ func procMounts() (int, error) {
 	return n, nil
 }
 
+// confineAndroid moves Android onto the AppArmor profile named like the
+// container's without the -init suffix: the wrapper's profile lets it set up
+// /sys and /proc, Android's own one doesn't.
+func confineAndroid() error {
+	cur, err := os.ReadFile("/proc/self/attr/apparmor/current")
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	label, _, _ := strings.Cut(strings.TrimSpace(string(cur)), " ")
+	android, ok := strings.CutSuffix(label, "-init")
+	if !ok {
+		return nil
+	}
+	if err := os.WriteFile("/proc/self/attr/apparmor/exec", []byte("exec "+android), 0); err != nil {
+		return fmt.Errorf("apparmor profile %s for Android: %w", android, err)
+	}
+	return nil
+}
+
 func ownCgroup() (string, error) {
 	b, err := os.ReadFile("/proc/self/cgroup")
 	if err != nil {
@@ -209,4 +236,23 @@ func ownCgroup() (string, error) {
 		}
 	}
 	return "", errors.New("no cgroup v2 entry in /proc/self/cgroup")
+}
+
+// ensureLoopDevices creates /dev/loop0..511 when the container runtime did not
+// pre-create them (Docker without an NRI plugin on hosts with lazy loop nodes).
+// Inside a container's private network namespace ueventd does not receive kernel
+// uevents when apexd allocates loop devices via /dev/loop-control.
+func ensureLoopDevices() {
+	if _, err := os.Stat("/dev/loop0"); err == nil {
+		return
+	}
+	oldMask := syscall.Umask(0)
+	defer syscall.Umask(oldMask)
+	for i := range uint32(512) {
+		dev := int((i & 0xff) | (7 << 8) | ((i & ^uint32(0xff)) << 12))
+		err := syscall.Mknod(fmt.Sprintf("/dev/loop%d", i), syscall.S_IFBLK|0o660, dev)
+		if err != nil && !errors.Is(err, syscall.EEXIST) {
+			return
+		}
+	}
 }

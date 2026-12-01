@@ -4,9 +4,10 @@
 # Chromium's public debug key so Chromium snapshot builds install over it,
 # and (VULKAN=mesa) newer Mesa Vulkan drivers built without android-strict.
 # One build per Android version, pinned in
-# versions/<version>.env. linux/amd64 only.
+# versions/<version>.env. Supports linux/amd64 and linux/arm64.
 
 ARG REDROID_IMAGE
+ARG REDROID_IMAGE_ARM64=${REDROID_IMAGE}
 ARG VULKAN=stock
 ARG BLUETOOTH=on
 ARG CAMERA=off
@@ -16,9 +17,11 @@ ARG GO_IMAGE=docker.io/library/golang:1.27.2-bookworm@sha256:5cf287a799e6b94384b
 ARG ALPINE_IMAGE=docker.io/library/alpine:3.22@sha256:2e0b81d60597f449baa56dc25d355367869d2dca4cd57e866f1e2b52af3eb55f
 ARG DEBIAN_IMAGE=docker.io/library/debian:trixie-slim@sha256:a29215f6a35e51e22adffa17f89e9d2ef06214e64a2bad10d765c46aea49f11f
 
-FROM ${REDROID_IMAGE} AS redroid
+FROM ${REDROID_IMAGE} AS redroid-amd64
+FROM ${REDROID_IMAGE_ARM64} AS redroid-arm64
+FROM redroid-${TARGETARCH} AS redroid
 
-FROM ${DEBIAN_IMAGE} AS mesa-build
+FROM --platform=linux/amd64 ${DEBIAN_IMAGE} AS mesa-build
 ARG MESA_VERSION=26.2.5
 ARG MESA_SHA256=794b3d1729075dae7ebd47c7283b7ca0cdb5dec668f7f11cc0a5d82f6138a0a5
 ARG NDK=r28c
@@ -66,11 +69,13 @@ FROM scratch AS vulkan-mesa
 COPY --from=mesa-build /out/ /
 
 FROM scratch AS vulkan-stock
-COPY --from=redroid /vendor/lib64/hw/vulkan.radeon.so /vendor/lib64/hw/vulkan.intel.so /
 
-FROM vulkan-${VULKAN} AS vulkan
+FROM vulkan-${VULKAN} AS vulkan-amd64
+FROM scratch AS vulkan-arm64
+FROM vulkan-${TARGETARCH} AS vulkan
 
-FROM ${DEBIAN_IMAGE} AS camera-build
+FROM --platform=linux/amd64 ${DEBIAN_IMAGE} AS camera-build
+ARG TARGETARCH
 ARG NDK=r28c
 ARG NDK_SHA1=a7b54a5de87fecd125a17d54f73c446199e72a64
 ARG BUILD_TOOLS_ZIP=build-tools_r35_linux.zip
@@ -107,11 +112,12 @@ RUN set -eux; \
     mkdir -p src; \
     curl -fsSLo src/stb_image_write.h "https://raw.githubusercontent.com/nothings/stb/$STB_COMMIT/stb_image_write.h"; \
     echo "$STB_SHA256  src/stb_image_write.h" | sha256sum -c -
-COPY --from=redroid /system/lib64/libbinder_ndk.so /system/lib64/libnativewindow.so /system/lib64/liblog.so /w/lib/
 COPY build/camera/hal.cpp /w/src/
 COPY build/camera/include/ /w/src/include/
 COPY build/camera/build.sh /w/
-RUN sh /w/build.sh
+RUN sh /w/build.sh compile
+COPY --from=redroid /system/lib64/libbinder_ndk.so /system/lib64/libnativewindow.so /system/lib64/liblog.so /w/lib/
+RUN sh /w/build.sh link
 
 FROM scratch AS camera-on
 COPY --from=camera-build /out/bin/ /bin/
@@ -139,21 +145,33 @@ FROM scratch AS bluetooth-on
 FROM bluetooth-${BLUETOOTH} AS bluetooth
 
 FROM --platform=$BUILDPLATFORM ${DEBIAN_IMAGE} AS ndk
+ARG TARGETARCH
 ARG SYSTEM_IMAGE_ZIP
 ARG SYSTEM_IMAGE_SHA1
+ARG SYSTEM_IMAGE_ZIP_ARM64
+ARG SYSTEM_IMAGE_SHA1_ARM64
 ARG BERBERIS=0
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl unzip python3 e2fsprogs fdisk && rm -rf /var/lib/apt/lists/*
 COPY build/lpunpack.py /usr/local/bin/lpunpack
 WORKDIR /dl
 RUN set -eux; \
-    curl -fsSLo sys.zip "https://dl.google.com/android/repository/sys-img/google_apis/$SYSTEM_IMAGE_ZIP"; \
-    echo "$SYSTEM_IMAGE_SHA1  sys.zip" | sha1sum -c -; \
-    unzip -q sys.zip x86_64/system.img x86_64/vendor.img; \
+    case "$TARGETARCH" in \
+      amd64) zip="$SYSTEM_IMAGE_ZIP"; sha="$SYSTEM_IMAGE_SHA1"; dir=x86_64 ;; \
+      arm64) zip="$SYSTEM_IMAGE_ZIP_ARM64"; sha="$SYSTEM_IMAGE_SHA1_ARM64"; dir=arm64-v8a ;; \
+      *) echo "unsupported TARGETARCH: $TARGETARCH" >&2; exit 1 ;; \
+    esac; \
+    curl -fsSLo sys.zip "https://dl.google.com/android/repository/sys-img/google_apis/$zip"; \
+    echo "$sha  sys.zip" | sha1sum -c -; \
+    if [ "$TARGETARCH" = amd64 ]; then \
+      unzip -q sys.zip "$dir/system.img" "$dir/vendor.img"; \
+    else \
+      unzip -q sys.zip "$dir/vendor.img"; \
+    fi; \
     rm sys.zip; \
-    start=$(sfdisk -d x86_64/vendor.img | sed -n 's/.*start= *\([0-9]*\).*/\1/p' | head -1); \
-    dd if=x86_64/vendor.img of=vendor.ext4 bs=512 skip="$start" status=none; \
-    rm x86_64/vendor.img; \
-    mkdir -p /emu/lib64 /emulib; \
+    start=$(sfdisk -d "$dir/vendor.img" | sed -n 's/.*start= *\([0-9]*\).*/\1/p' | head -1); \
+    dd if="$dir/vendor.img" of=vendor.ext4 bs=512 skip="$start" status=none; \
+    rm "$dir/vendor.img"; \
+    mkdir -p /emu/lib64 /emulib /out; \
     for f in bin/hw/android.hardware.wifi@1.0-service bin/hw/android.hardware.wifi-service bin/hw/wpa_supplicant bin/mac80211_create_radios \
       etc/init/android.hardware.wifi@1.0-service.rc etc/init/android.hardware.wifi-service.rc etc/init/hw/init.ranchu.rc etc/wifi/wpa_supplicant.conf \
       etc/vintf/manifest/android.hardware.wifi@1.0-service.xml etc/vintf/manifest/android.hardware.wifi-service.xml \
@@ -166,24 +184,29 @@ RUN set -eux; \
     test -f /emu/bin/hw/wpa_supplicant; \
     test -f /emu/lib64/libwifi-hal.so; \
     test -f /emulib/lib64/libwifi-hal.so; \
-    lpunpack x86_64/system.img system system.ext4; \
-    rm -r x86_64; \
-    mkdir -p /out/system/lib64 /out/system/bin /out/system/etc; \
-    libs=$(debugfs -R 'ls -p /system/lib64' system.ext4 2>/dev/null | awk -F/ '$6 ~ /^lib(ndk_translation|berberis).*\.so$/ {print $6}'); \
-    test -n "$libs"; \
-    { for l in $libs; do echo "dump -p /system/lib64/$l /out/system/lib64/$l"; done; \
-      echo "rdump /system/lib64/arm64 /out/system/lib64"; \
-      echo "rdump /system/bin/arm64 /out/system/bin"; \
-      echo "dump -p /system/etc/ld.config.arm64.txt /out/system/etc/ld.config.arm64.txt"; \
-      echo "cat /system/build.prop"; \
-    } > cmds; \
-    debugfs -f cmds system.ext4 | { grep '^ro.ndk_translation.version=' || true; } > /ndk_translation.prop; \
-    rm system.ext4; \
-    test -f /out/system/lib64/libndk_translation.so; \
-    [ "$BERBERIS" != 1 ] || test -f /out/system/lib64/libberberis_exec_region.so; \
-    [ "$BERBERIS" = 1 ] || ! ls /out/system/lib64/libberberis* 2>/dev/null; \
-    test -f /out/system/lib64/arm64/libc.so; \
-    test -f /out/system/bin/arm64/linker64
+    if [ "$TARGETARCH" = amd64 ]; then \
+      lpunpack "$dir/system.img" system system.ext4; \
+      rm -r "$dir"; \
+      mkdir -p /out/system/lib64 /out/system/bin /out/system/etc; \
+      libs=$(debugfs -R 'ls -p /system/lib64' system.ext4 2>/dev/null | awk -F/ '$6 ~ /^lib(ndk_translation|berberis).*\.so$/ {print $6}'); \
+      test -n "$libs"; \
+      { for l in $libs; do echo "dump -p /system/lib64/$l /out/system/lib64/$l"; done; \
+        echo "rdump /system/lib64/arm64 /out/system/lib64"; \
+        echo "rdump /system/bin/arm64 /out/system/bin"; \
+        echo "dump -p /system/etc/ld.config.arm64.txt /out/system/etc/ld.config.arm64.txt"; \
+        echo "cat /system/build.prop"; \
+      } > cmds; \
+      debugfs -f cmds system.ext4 | { grep '^ro.ndk_translation.version=' || true; } > /ndk_translation.prop; \
+      rm system.ext4; \
+      test -f /out/system/lib64/libndk_translation.so; \
+      [ "$BERBERIS" != 1 ] || test -f /out/system/lib64/libberberis_exec_region.so; \
+      [ "$BERBERIS" = 1 ] || ! ls /out/system/lib64/libberberis* 2>/dev/null; \
+      test -f /out/system/lib64/arm64/libc.so; \
+      test -f /out/system/bin/arm64/linker64; \
+    else \
+      rm -r "$dir"; \
+      : > /ndk_translation.prop; \
+    fi
 
 FROM --platform=$BUILDPLATFORM ${DEBIAN_IMAGE} AS wifi
 RUN apt-get update && apt-get install -y --no-install-recommends binutils && rm -rf /var/lib/apt/lists/*
@@ -230,9 +253,9 @@ RUN set -eux; \
       cp "$b" /out/; \
       for l in $(ldd "$b" | awk '/=>/ {print $3}'); do cp -L "$l" /out/lib/; done; \
     done; \
-    cp -L /lib/ld-musl-x86_64.so.1 /out/lib/
+    cp -L /lib/ld-musl-*.so.1 /out/lib/ld-musl.so.1
 
-FROM ${DEBIAN_IMAGE} AS rro
+FROM --platform=linux/amd64 ${DEBIAN_IMAGE} AS rro
 ARG AAPT2_VERSION=8.13.2-14304508
 ARG AAPT2_SHA256=839609d6d776d6dd60a02aa577d97193ce3e650cf1deaabf062321e23bbd6bf6
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl unzip e2fsprogs apksigner && rm -rf /var/lib/apt/lists/*
@@ -274,12 +297,14 @@ RUN set -eux; \
     find /out -name '*.apk' -exec chmod 644 {} +
 
 FROM --platform=$BUILDPLATFORM ${GO_IMAGE} AS init
+ARG TARGETARCH
 WORKDIR /src
 COPY go.mod ./
 COPY cmd ./cmd
-RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags=-s -o /out/holtdroid-redroid-init ./cmd/holtdroid-redroid-init
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH go build -trimpath -ldflags=-s -o /out/holtdroid-redroid-init ./cmd/holtdroid-redroid-init
 
 FROM --platform=$BUILDPLATFORM ${DEBIAN_IMAGE} AS vendor
+ARG TARGETARCH
 ARG GRALLOC=cros
 ARG CODEC2=on
 ARG CAMERA=off
@@ -288,22 +313,26 @@ COPY --from=redroid /vendor/bin/gpu_config.sh /vendor/build.prop /in/
 COPY --from=redroid /odm/etc/build.prop /in/odm.prop
 COPY --from=ndk /ndk_translation.prop /in/
 RUN set -eux; \
-    mkdir -p /out/vendor/bin; \
+    mkdir -p /out/vendor/bin /out/odm/etc; \
     grep -q '^    setprop ro.hardware.gralloc gbm$' /in/gpu_config.sh; \
     sed "s/^    setprop ro.hardware.gralloc gbm\$/    setprop ro.hardware.gralloc $GRALLOC/" /in/gpu_config.sh > /out/vendor/bin/gpu_config.sh; \
     grep -q "^    setprop ro.hardware.gralloc $GRALLOC\$" /out/vendor/bin/gpu_config.sh; \
-    grep -qx 'ro.dalvik.vm.native.bridge=libnb.so' /in/build.prop; \
-    grep -qx 'ro.enable.native.bridge.exec=1' /in/build.prop; \
-    grep -qx 'ro.dalvik.vm.isa.arm64=x86_64' /in/build.prop; \
-    sed -e 's/^ro.dalvik.vm.native.bridge=libnb.so$/ro.dalvik.vm.native.bridge=libndk_translation.so/' \
-        -e 's/^ro.enable.native.bridge.exec=1$/ro.enable.native.bridge.exec=0/' \
-        -e 's/^\(ro.vendor.product.cpu.abilist\(32\)\?=.*\),armeabi-v7a,armeabi$/\1/' \
-        -e '/^ro.dalvik.vm.isa.arm=x86$/d' /in/build.prop > /out/vendor/build.prop; \
-    ! grep -E '^ro.vendor.product.cpu.abilist(32)?=.*armeabi|^ro.dalvik.vm.isa.arm=' /out/vendor/build.prop; \
-    mkdir -p /out/odm/etc; \
-    sed 's/^\(ro.odm.product.cpu.abilist\(32\)\?=.*\),armeabi-v7a,armeabi$/\1/' /in/odm.prop > /out/odm/etc/build.prop; \
-    ! grep -E '^ro.odm.product.cpu.abilist(32)?=.*armeabi' /out/odm/etc/build.prop; \
-    cat /in/ndk_translation.prop >> /out/vendor/build.prop; \
+    if [ "$TARGETARCH" = amd64 ]; then \
+      grep -qx 'ro.dalvik.vm.native.bridge=libnb.so' /in/build.prop; \
+      grep -qx 'ro.enable.native.bridge.exec=1' /in/build.prop; \
+      grep -qx 'ro.dalvik.vm.isa.arm64=x86_64' /in/build.prop; \
+      sed -e 's/^ro.dalvik.vm.native.bridge=libnb.so$/ro.dalvik.vm.native.bridge=libndk_translation.so/' \
+          -e 's/^ro.enable.native.bridge.exec=1$/ro.enable.native.bridge.exec=0/' \
+          -e 's/^\(ro.vendor.product.cpu.abilist\(32\)\?=.*\),armeabi-v7a,armeabi$/\1/' \
+          -e '/^ro.dalvik.vm.isa.arm=x86$/d' /in/build.prop > /out/vendor/build.prop; \
+      ! grep -E '^ro.vendor.product.cpu.abilist(32)?=.*armeabi|^ro.dalvik.vm.isa.arm=' /out/vendor/build.prop; \
+      sed 's/^\(ro.odm.product.cpu.abilist\(32\)\?=.*\),armeabi-v7a,armeabi$/\1/' /in/odm.prop > /out/odm/etc/build.prop; \
+      ! grep -E '^ro.odm.product.cpu.abilist(32)?=.*armeabi' /out/odm/etc/build.prop; \
+      cat /in/ndk_translation.prop >> /out/vendor/build.prop; \
+    else \
+      cp /in/build.prop /out/vendor/build.prop; \
+      cp /in/odm.prop /out/odm/etc/build.prop; \
+    fi; \
     if [ "$CODEC2" = on ] && ! grep -qx 'ro.boot.use_redroid_c2=1' /out/vendor/build.prop; then echo 'ro.boot.use_redroid_c2=1' >> /out/vendor/build.prop; fi; \
     echo 'service.adb.root=1' >> /out/vendor/build.prop; \
     printf 'ro.logd.kernel=false\nro.logd.auditd=false\n' >> /out/vendor/build.prop; \
@@ -347,7 +376,7 @@ RUN set -eux; \
       --out /out/webview.apk /in/webview.apk; \
     apksigner verify --print-certs /out/webview.apk | grep -q 'SHA-256 digest: 32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0'
 
-FROM ${REDROID_IMAGE} AS assembled
+FROM redroid AS assembled
 COPY --from=ndk /out/ /
 COPY --from=rc --chown=0:0 --chmod=644 /out/init.rc /system/etc/init/hw/init.rc
 COPY --from=rc --chown=0:0 --chmod=644 /out/redroid.common.rc /vendor/etc/init/redroid.common.rc
@@ -369,7 +398,8 @@ COPY --from=init /out/holtdroid-redroid-init /holtdroid-redroid-init
 ENTRYPOINT ["/holtdroid-redroid-init"]
 CMD ["qemu=1", "androidboot.hardware=redroid", "androidboot.redroid_gpu_mode=host", "androidboot.use_memfd=true"]
 
-FROM ${DEBIAN_IMAGE} AS kernel-compat-build
+FROM --platform=linux/amd64 ${DEBIAN_IMAGE} AS kernel-compat-build
+ARG TARGETARCH
 ARG NDK=r28c
 ARG NDK_SHA1=a7b54a5de87fecd125a17d54f73c446199e72a64
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl unzip && rm -rf /var/lib/apt/lists/*

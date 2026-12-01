@@ -1,6 +1,6 @@
 #!/system/bin/sh
 
-L="/vendor/holtdroid-net/lib/ld-musl-x86_64.so.1 --library-path /vendor/holtdroid-net/lib"
+L="/vendor/holtdroid-net/lib/ld-musl.so.1 --library-path /vendor/holtdroid-net/lib"
 NFT="$L /vendor/holtdroid-net/nft"
 HOSTAPD="$L /vendor/holtdroid-net/hostapd"
 DIR=/data/vendor/wifi

@@ -39,7 +39,7 @@ for f in $(grep -rlE '^ *exec(_background)? .*-- /(vendor|odm)/' .); do
   sed -i -E 's#^( *exec(_background)? .*-- )(/(vendor|odm)/)#\1/system/bin/env LD_PRELOAD=libholtdroid_ashmem.so \3#' "$f"
 done
 ! grep -rqE '^ *exec(_background)? .*-- /(vendor|odm)/' .
-grep -A1 '^service zygote_secondary ' system/etc/init/hw/init.zygote64_32.rc | grep -q 'setenv LD_PRELOAD /system/lib/libholtdroid_ashmem.so'
+[ ! -f system/etc/init/hw/init.zygote64_32.rc ] || grep -A1 '^service zygote_secondary ' system/etc/init/hw/init.zygote64_32.rc | grep -q 'setenv LD_PRELOAD /system/lib/libholtdroid_ashmem.so'
 grep -rq 'setenv LD_PRELOAD libholtdroid_ashmem.so' vendor/etc/init
 ! grep -rh -B1 '^    setenv LD_PRELOAD' . | grep -q '\\$'
 find . -type d -exec chmod 755 {} +
