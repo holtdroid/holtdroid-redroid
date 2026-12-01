@@ -205,10 +205,11 @@ func procMounts() (int, error) {
 
 // confineAndroid moves Android onto the AppArmor profile named like the
 // container's without the -init suffix: the wrapper's profile lets it set up
-// /sys and /proc, Android's own one doesn't.
+// /sys and /proc, Android's own one doesn't. Kernels compiled with AppArmor
+// disabled expose /proc/self/attr/apparmor/current but fail reads with EINVAL.
 func confineAndroid() error {
 	cur, err := os.ReadFile("/proc/self/attr/apparmor/current")
-	if errors.Is(err, fs.ErrNotExist) {
+	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.EINVAL) {
 		return nil
 	}
 	if err != nil {
