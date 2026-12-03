@@ -56,4 +56,25 @@ until [ "$(getprop init.svc.netd)" = running ] && ndc ipfwd enable holtdroid >/d
 ip rule add iif wifiup lookup main pref 9500
 ip rule add to 10.254.0.0/30 lookup main pref 9501
 [ -z "$wifi" ] || setprop vendor.holtdroid.wifi 1
+
+until_ok() {
+  i=0
+  until "$@"; do
+    i=$((i + 1))
+    [ $i -lt 300 ] || return 1
+    sleep 0.2
+  done
+}
+wifi_svc() { cmd wifi status >/dev/null 2>&1; }
+wifi_up() { cmd wifi status 2>/dev/null | grep -q "Wifi is enabled"; }
+wifi_join() { cmd wifi connect-network HoltdroidWifi open 2>&1 | grep -qi initiated; }
+if [ -n "$wifi" ]; then
+  setprop vendor.holtdroid.wifi.join pending
+  if until_ok wifi_svc && until_ok cmd wifi set-wifi-enabled enabled >/dev/null 2>&1 &&
+    until_ok wifi_up && until_ok wifi_join; then
+    setprop vendor.holtdroid.wifi.join done
+  else
+    setprop vendor.holtdroid.wifi.join failed
+  fi
+fi
 wait
