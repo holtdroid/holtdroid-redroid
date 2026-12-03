@@ -245,8 +245,8 @@ What the image changes on top of redroid:
     `build/sysconfig/holtdroid-excluded-packages.xml` in
     `/system/etc/sysconfig` lists ManagedProvisioning, DeviceDiagnostics
     (trade-in mode), DynamicSystemInstallationService, OnDevicePersonalization
-    and FederatedCompute, rkpd, NFC, the DeviceLock controller, the Health
-    Connect controller and Traceur with `do-not-install-in` the `FULL` and
+    and FederatedCompute, rkpd, NFC, the Health Connect
+    controller and Traceur with `do-not-install-in` the `FULL` and
     `SYSTEM` user types. Android enforces the user-type allowlist
     (`config_userTypePackageWhitelistMode` 13, which the `rro` stage checks),
     and a `do-not-install-in` entry wins over any allow entry and over the
@@ -256,7 +256,8 @@ What the image changes on top of redroid:
     purpose: statementservice (App Links verification), SecureElement (apps
     probing OMAPI expect its service), Settings, PermissionController,
     DocumentsUI, the photo picker, KeyChain, the print spooler, Phone,
-    ExtServices and the providers.
+    ExtServices and the providers, and the DeviceLock controller: Android
+    14+'s system_server refuses to start without its service.
   - **No Provision app**: a static overlay on SettingsProvider
     (`build/rro/provisioned.xml`) sets `def_device_provisioned` and
     `def_user_setup_complete` to true, so the settings database starts

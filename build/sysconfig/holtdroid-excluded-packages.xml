@@ -28,10 +28,6 @@
         <do-not-install-in user-type="FULL" />
         <do-not-install-in user-type="SYSTEM" />
     </install-in-user-type>
-    <install-in-user-type package="com.android.devicelockcontroller">
-        <do-not-install-in user-type="FULL" />
-        <do-not-install-in user-type="SYSTEM" />
-    </install-in-user-type>
     <install-in-user-type package="com.android.healthconnect.controller">
         <do-not-install-in user-type="FULL" />
         <do-not-install-in user-type="SYSTEM" />
