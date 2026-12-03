@@ -286,6 +286,15 @@ What the image changes on top of redroid:
     verify on first start instead. Android 11 keeps `verify`: its package
     manager rejects `skip` as an unknown compiler filter and system_server
     would crash at startup. Being measured; drop the line to go back.
+  - **servicemanager stops reloading `service_contexts`.** With SELinux
+    disabled, libselinux's `selinux_status_updated()` reports a change on
+    every call, so servicemanager reloaded five context files on almost
+    every lookup (about 1.5 CPU-s per boot, and while idle).
+    `libholtdroid_selinux.so` (`build/servicemanager`) returns 0 when
+    `/sys/fs/selinux/status` doesn't exist and calls the real function
+    otherwise; servicemanager's init stanza preloads it, after the ashmem
+    shim on 16. hwservicemanager doesn't reload, and vndservicemanager
+    doesn't run.
 
 Android 12–16 publish `linux/amd64` and `linux/arm64` multi-arch images.
 The `linux/arm64` builds use redroid's `_64only` base images (`arm64-v8a` only,

@@ -395,8 +395,7 @@ COPY --from=init /out/holtdroid-redroid-init /holtdroid-redroid-init
 ENTRYPOINT ["/holtdroid-redroid-init"]
 CMD ["qemu=1", "androidboot.hardware=redroid", "androidboot.redroid_gpu_mode=host", "androidboot.use_memfd=true"]
 
-FROM --platform=linux/amd64 ${DEBIAN_IMAGE} AS kernel-compat-build
-ARG TARGETARCH
+FROM --platform=linux/amd64 ${DEBIAN_IMAGE} AS ndk-tools
 ARG NDK=r28c
 ARG NDK_SHA1=a7b54a5de87fecd125a17d54f73c446199e72a64
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl unzip && rm -rf /var/lib/apt/lists/*
@@ -405,6 +404,9 @@ RUN set -eux; \
     curl -fsSLo ndk.zip "https://dl.google.com/android/repository/android-ndk-$NDK-linux.zip"; \
     echo "$NDK_SHA1  ndk.zip" | sha1sum -c -; \
     unzip -q ndk.zip; mv "android-ndk-$NDK" ndk; rm ndk.zip
+
+FROM ndk-tools AS kernel-compat-build
+ARG TARGETARCH
 COPY build/kernel-compat/uname.c build/kernel-compat/ashmem.c build/kernel-compat/build.sh /w/
 RUN sh /w/build.sh
 
@@ -443,5 +445,18 @@ COPY --from=capped /system/bin/ /bin-in/
 COPY build/netd/ /netd/
 RUN sh /netd/install.sh
 
+FROM ndk-tools AS servicemanager-build
+ARG TARGETARCH
+COPY build/servicemanager/selinux.c build/servicemanager/build.sh /w/
+RUN sh /w/build.sh
+
+FROM --platform=$BUILDPLATFORM ${DEBIAN_IMAGE} AS servicemanager-rc
+COPY --from=capped /system/etc/init/ /in/system/etc/init/
+COPY --from=capped /system/bin/servicemanager /in/
+COPY build/servicemanager/patch-rc.sh /
+RUN sh /patch-rc.sh
+
 FROM capped
 COPY --from=netd --chown=0:2000 /out/system/bin/ /system/bin/
+COPY --from=servicemanager-build --chown=0:0 /out/system/lib64/ /system/lib64/
+COPY --from=servicemanager-rc --chown=0:0 /out/system/etc/init/ /system/etc/init/
