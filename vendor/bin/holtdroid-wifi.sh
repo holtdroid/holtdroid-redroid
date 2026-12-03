@@ -66,7 +66,11 @@ until_ok() {
     sleep 0.2
   done
 }
-wifi_svc() { cmd wifi status >/dev/null 2>&1; }
+sdk=$(getprop ro.build.version.sdk)
+wifi_svc() {
+  [ "${sdk:-0}" -gt 30 ] || [ "$(getprop sys.boot_completed)" = 1 ] || return 1
+  cmd wifi status >/dev/null 2>&1
+}
 wifi_on() {
   cmd wifi status 2>/dev/null | grep -q "Wifi is enabled" && return
   cmd wifi set-wifi-enabled enabled >/dev/null 2>&1
