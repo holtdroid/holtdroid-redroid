@@ -25,6 +25,7 @@ build/caps/strip-caps.sh          trims init services' capabilities to the unpri
 build/wifi/freq-list.sh           limits wpa_supplicant's scans to hostapd's channel
 build/sysconfig/                  packages left out of user 0 (user-type allowlist denials)
 build/rro/overlay.sh              builds and signs one static overlay; provisioned.sh: the SettingsProvider one and the sysconfig files
+build/netd/                       iptables-restore that is a no-op without legacy xtables
 ```
 
 ## Rules

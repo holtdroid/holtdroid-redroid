@@ -265,6 +265,20 @@ What the image changes on top of redroid:
     (`build/rro/provisioned.sh`) builds both together and fails if
     SettingsProvider lacks the two resources or declares overlayable ones,
     so Provision is never dropped without the overlay.
+  - **netd without legacy iptables.** Mainline kernels may lack legacy
+    xtables (`CONFIG_NETFILTER_XTABLES_LEGACY`), and then every
+    `iptables-restore` netd starts dies with "unable to initialize table",
+    netd starts a new one for the next command (about 105 ms each), its
+    init takes 4.6 s and system_server waits about 1.9 s for it.
+    `iptables-restore` and `ip6tables-restore` now point at
+    `build/netd/holtdroid-iptables-restore`: when
+    `/proc/net/ip_tables_names` (`ip6_tables_names`) exists it runs the real
+    multi-call `iptables` under its usual name (links in
+    `/system/bin/holtdroid-xtables`), otherwise it stays alive, reads netd's
+    commands and echoes the comment lines netd's `IptablesRestoreController`
+    waits for (`#PING`). netd's iptables rules did nothing on such kernels
+    before either; now they cost nothing. On kernels with the tables loaded
+    nothing changes.
 
 Android 12–16 publish `linux/amd64` and `linux/arm64` multi-arch images.
 The `linux/arm64` builds use redroid's `_64only` base images (`arm64-v8a` only,

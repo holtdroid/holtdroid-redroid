@@ -432,5 +432,13 @@ COPY --from=compat /vendor/etc/init/ /in/vendor/etc/init/
 COPY build/caps/strip-caps.sh /
 RUN mkdir /out && sh /strip-caps.sh
 
-FROM compat
+FROM compat AS capped
 COPY --from=caps --chown=0:0 /out/ /
+
+FROM --platform=$BUILDPLATFORM ${DEBIAN_IMAGE} AS netd
+COPY --from=capped /system/bin/ /bin-in/
+COPY build/netd/ /netd/
+RUN sh /netd/install.sh
+
+FROM capped
+COPY --from=netd --chown=0:2000 /out/system/bin/ /system/bin/
