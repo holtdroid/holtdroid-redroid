@@ -267,23 +267,17 @@ RUN set -eux; \
     unzip -q aapt2.jar aapt2 -d /usr/local/bin; \
     rm aapt2.jar; \
     chmod 755 /usr/local/bin/aapt2
-COPY --from=redroid /system/framework/framework-res.apk /in/
+COPY --from=redroid /system/framework/framework-res.apk /system/priv-app/SettingsProvider/SettingsProvider.apk /in/
 COPY --from=redroid /system/apex/com.android.tethering* /in/tethering/
 COPY build/rro/ /rro/
+COPY build/sysconfig/ /sysconfig/
 RUN set -eux; \
-    keytool -genkeypair -keystore k.jks -storepass holtdroid -keypass holtdroid -alias rro -dname CN=holtdroid-rro -keyalg RSA -validity 36500 >/dev/null; \
-    build() { \
-      aapt2 compile --dir "${4:-/rro/res}" -o res.zip; \
-      aapt2 link -o unsigned.apk --manifest "$1" -I /in/framework-res.apk $3 res.zip; \
-      mkdir -p "/out/system/product/overlay/$2"; \
-      apksigner sign --v4-signing-enabled false --ks k.jks --ks-pass pass:holtdroid --out "/out/system/product/overlay/$2/$2.apk" unsigned.apk; \
-      rm res.zip unsigned.apk; \
-    }; \
-    build /rro/android.xml HoltdroidNoEthernet ""; \
+    sh /rro/overlay.sh /rro/android.xml HoltdroidNoEthernet /rro/res; \
     aapt2 dump resources /in/framework-res.apk | grep -q 'xml/config_webview_packages'; \
-    build /rro/webview.xml HoltdroidWebView "" /rro/webview-res; \
-    build /rro/wallpaper.xml HoltdroidWallpaper "" /rro/wallpaper-res; \
-    build /rro/launcher.xml HoltdroidLauncher "" /rro/launcher-res; \
+    sh /rro/overlay.sh /rro/webview.xml HoltdroidWebView /rro/webview-res; \
+    sh /rro/overlay.sh /rro/wallpaper.xml HoltdroidWallpaper /rro/wallpaper-res; \
+    sh /rro/overlay.sh /rro/launcher.xml HoltdroidLauncher /rro/launcher-res; \
+    sh /rro/provisioned.sh; \
     scr=$(find /in/tethering -path '*/priv-app/ServiceConnectivityResources*/*.apk' | head -1); \
     if [ -z "$scr" ] && ls /in/tethering/*.apex >/dev/null 2>&1; then \
       unzip -q /in/tethering/*.apex apex_payload.img; \
@@ -293,9 +287,8 @@ RUN set -eux; \
     fi; \
     if [ -n "$scr" ] && aapt2 dump resources "$scr" | grep -q 'string/config_ethernet_iface_regex'; then \
       aapt2 dump overlayable "$scr" | grep -q 'name="ServiceConnectivityResourcesConfig"'; \
-      build /rro/connectivity.xml HoltdroidNoEthernetConnectivity "-I $scr"; \
-    fi; \
-    find /out -name '*.apk' -exec chmod 644 {} +
+      sh /rro/overlay.sh /rro/connectivity.xml HoltdroidNoEthernetConnectivity /rro/res -I "$scr"; \
+    fi
 
 FROM --platform=$BUILDPLATFORM ${GO_IMAGE} AS init
 ARG TARGETARCH
