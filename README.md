@@ -224,8 +224,9 @@ What the image changes on top of redroid:
   Once WifiService is up the script turns Wi-Fi on and saves the open
   network itself (`cmd wifi`), retrying the enable until `cmd wifi status`
   says it is on, and reports `vendor.holtdroid.wifi.join` as `pending`,
-  `done` or `failed`; Holtdroid's agent waits for it instead of joining
-  later. dnsmasq answers at once (`--no-ping --dhcp-authoritative`: its
+  `done` or `failed`. Once `vendor.holtdroid.wifi` is `1` (set when netd
+  is up, before boot completes), Holtdroid's agent waits for it instead of
+  joining later. dnsmasq answers at once (`--no-ping --dhcp-authoritative`: its
   ping check of a new address held the first lease for about 2 s), and
   `wpa_supplicant.conf` gains `freq_list` for hostapd's channel (2437 for
   channel 6, derived from `holtdroid-wifi.sh` by `build/wifi/freq-list.sh`),
@@ -237,6 +238,33 @@ What the image changes on top of redroid:
   `search_container_workspace` into an empty view, so the first home
   screen has no search bar. Holtdroid's agent clears the home screen and
   pins the app under test on it (Holtdroid decision #126).
+
+- **Less work at boot.** Every session boots Android on a fresh `/data`,
+  so first-boot costs come back each time:
+  - **Packages left out of user 0**:
+    `build/sysconfig/holtdroid-excluded-packages.xml` in
+    `/system/etc/sysconfig` lists ManagedProvisioning, DeviceDiagnostics
+    (trade-in mode), DynamicSystemInstallationService, OnDevicePersonalization
+    and FederatedCompute, rkpd, NFC, the DeviceLock controller, the Health
+    Connect controller and Traceur with `do-not-install-in` the `FULL` and
+    `SYSTEM` user types. Android enforces the user-type allowlist
+    (`config_userTypePackageWhitelistMode` 13, which the `rro` stage checks),
+    and a `do-not-install-in` entry wins over any allow entry and over the
+    implicit allowlist, so they stay on the system partition but are never
+    installed for the user: no boot receivers, no cached processes (about
+    65 MB PSS on 16). Packages a version doesn't have are ignored. Kept on
+    purpose: statementservice (App Links verification), SecureElement (apps
+    probing OMAPI expect its service), Settings, PermissionController,
+    DocumentsUI, the photo picker, KeyChain, the print spooler, Phone,
+    ExtServices and the providers.
+  - **No Provision app**: a static overlay on SettingsProvider
+    (`build/rro/provisioned.xml`) sets `def_device_provisioned` and
+    `def_user_setup_complete` to true, so the settings database starts
+    provisioned, and `holtdroid-no-provision.xml` leaves
+    `com.android.provision` out the same way. The `rro` stage
+    (`build/rro/provisioned.sh`) builds both together and fails if
+    SettingsProvider lacks the two resources or declares overlayable ones,
+    so Provision is never dropped without the overlay.
 
 Android 12–16 publish `linux/amd64` and `linux/arm64` multi-arch images.
 The `linux/arm64` builds use redroid's `_64only` base images (`arm64-v8a` only,
