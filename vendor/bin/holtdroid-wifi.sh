@@ -41,6 +41,7 @@ EOF
 dhcp="--interface=mobile0 --dhcp-range=192.168.78.10,192.168.78.50,1h"
 if /vendor/bin/mac80211_create_radios 2 4660 && ap=$(cat /sys/class/net/wlan1/phy80211/name) && iw phy "$ap" set netns $ns; then
   wifi=1
+  setprop vendor.holtdroid.wifi.join pending
   $R ip addr add 192.168.77.1/24 dev wlan1
   printf 'interface=wlan1\ndriver=nl80211\nssid=HoltdroidWifi\nhw_mode=g\nchannel=6\n' > $DIR/hostapd.conf
   $R $HOSTAPD $DIR/hostapd.conf &
@@ -49,7 +50,7 @@ else
   $R ip link set mobile0 up
 fi
 dns=$(sed -n 's/^nameserver \([0-9.]*\).*/\1/p' /etc/resolv.conf 2>/dev/null | head -1)
-sleep 2147483647 | $R dnsmasq -k --no-resolv --port=0 --bind-interfaces $dhcp --dhcp-option=6,${dns:-1.1.1.1} \
+sleep 2147483647 | $R dnsmasq -k --no-resolv --no-ping --dhcp-authoritative --port=0 --bind-interfaces $dhcp --dhcp-option=6,${dns:-1.1.1.1} \
   --dhcp-leasefile=$DIR/dnsmasq.leases --pid-file= --user=root &
 
 until [ "$(getprop init.svc.netd)" = running ] && ndc ipfwd enable holtdroid >/dev/null 2>&1; do sleep 1; done
@@ -66,12 +67,14 @@ until_ok() {
   done
 }
 wifi_svc() { cmd wifi status >/dev/null 2>&1; }
-wifi_up() { cmd wifi status 2>/dev/null | grep -q "Wifi is enabled"; }
+wifi_on() {
+  cmd wifi status 2>/dev/null | grep -q "Wifi is enabled" && return
+  cmd wifi set-wifi-enabled enabled >/dev/null 2>&1
+  return 1
+}
 wifi_join() { cmd wifi connect-network HoltdroidWifi open 2>&1 | grep -qi initiated; }
 if [ -n "$wifi" ]; then
-  setprop vendor.holtdroid.wifi.join pending
-  if until_ok wifi_svc && until_ok cmd wifi set-wifi-enabled enabled >/dev/null 2>&1 &&
-    until_ok wifi_up && until_ok wifi_join; then
+  if until_ok wifi_svc && until_ok wifi_on && until_ok wifi_join; then
     setprop vendor.holtdroid.wifi.join done
   else
     setprop vendor.holtdroid.wifi.join failed

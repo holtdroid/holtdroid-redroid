@@ -213,7 +213,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends binutils && rm 
 COPY --from=ndk /emu/ /emu/
 COPY --from=ndk /emulib/lib64/ /emu/lib64/
 COPY --from=redroid /vendor/lib64/ /redroid/lib64/
-COPY vendor/etc/init/holtdroid-wifi.rc /in/
+COPY vendor/etc/init/holtdroid-wifi.rc vendor/bin/holtdroid-wifi.sh build/wifi/freq-list.sh /in/
 RUN set -eux; \
     mkdir -p /out/vendor/lib64; \
     cd /emu; \
@@ -242,6 +242,7 @@ RUN set -eux; \
     } > /out/vendor/etc/init/holtdroid-wifi.rc; \
     grep -q '^service wpa_supplicant /vendor/bin/hw/wpa_supplicant ' /out/vendor/etc/init/holtdroid-wifi.rc; \
     grep -q 'socket wpa_wlan0' /out/vendor/etc/init/holtdroid-wifi.rc; \
+    sh /in/freq-list.sh /in/holtdroid-wifi.sh /out/vendor/etc/wifi/wpa_supplicant.conf; \
     chmod 755 /out/vendor/bin/* /out/vendor/bin/hw/*; \
     find /out/vendor -type f ! -path '*/bin/*' -exec chmod 644 {} +
 

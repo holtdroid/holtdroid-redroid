@@ -221,6 +221,16 @@ What the image changes on top of redroid:
   `/data/vendor/wifi/router.pid` holds a process in the router namespace.
   Radios are scoped to the network namespace that created them and go
   away with it.
+  Once WifiService is up the script turns Wi-Fi on and saves the open
+  network itself (`cmd wifi`), retrying the enable until `cmd wifi status`
+  says it is on, and reports `vendor.holtdroid.wifi.join` as `pending`,
+  `done` or `failed`; Holtdroid's agent waits for it instead of joining
+  later. dnsmasq answers at once (`--no-ping --dhcp-authoritative`: its
+  ping check of a new address held the first lease for about 2 s), and
+  `wpa_supplicant.conf` gains `freq_list` for hostapd's channel (2437 for
+  channel 6, derived from `holtdroid-wifi.sh` by `build/wifi/freq-list.sh`),
+  so the supplicant's own connect scan covers one channel instead of 38
+  (3.8 s). Framework scans, and the Wi-Fi list in Settings, are unchanged.
 - **A plain home screen**: a static overlay replaces the framework's
   `default_wallpaper` with Holtdroid's logo on a dark background, so the
   home and lock screens show it, and another one turns Launcher3's
