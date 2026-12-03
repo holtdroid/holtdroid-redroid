@@ -76,7 +76,10 @@ wifi_on() {
   cmd wifi set-wifi-enabled enabled >/dev/null 2>&1
   return 1
 }
-wifi_join() { cmd wifi connect-network HoltdroidWifi open 2>&1 | grep -qi initiated; }
+wifi_join() {
+  out=$(cmd wifi connect-network HoltdroidWifi open 2>&1) || return 1
+  ! echo "$out" | grep -qi "fail\|error\|exception"
+}
 if [ -n "$wifi" ]; then
   if until_ok wifi_svc && until_ok wifi_on && until_ok wifi_join; then
     setprop vendor.holtdroid.wifi.join done
