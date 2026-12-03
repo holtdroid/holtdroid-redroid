@@ -68,7 +68,7 @@ until_ok() {
 }
 sdk=$(getprop ro.build.version.sdk)
 wifi_svc() {
-  [ "${sdk:-0}" -gt 30 ] || [ "$(getprop sys.boot_completed)" = 1 ] || return 1
+  [ "${sdk:-0}" -gt 31 ] || [ "$(getprop sys.boot_completed)" = 1 ] || return 1
   cmd wifi status >/dev/null 2>&1
 }
 wifi_on() {

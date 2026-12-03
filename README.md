@@ -221,7 +221,8 @@ What the image changes on top of redroid:
   `/data/vendor/wifi/router.pid` holds a process in the router namespace.
   Radios are scoped to the network namespace that created them and go
   away with it.
-  Once WifiService is up the script turns Wi-Fi on and saves the open
+  Once WifiService is up (on Android 11 and 12 only after boot completes:
+  enabling Wi-Fi earlier crashes their system_server) the script turns Wi-Fi on and saves the open
   network itself (`cmd wifi`), retrying the enable until `cmd wifi status`
   says it is on, and reports `vendor.holtdroid.wifi.join` as `pending`,
   `done` or `failed`. Once `vendor.holtdroid.wifi` is `1` (set when netd
