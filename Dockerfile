@@ -305,7 +305,9 @@ ARG CAMERA=off
 ARG CAMERA_LAZY=off
 COPY --from=redroid /vendor/bin/gpu_config.sh /vendor/build.prop /in/
 COPY --from=redroid /odm/etc/build.prop /in/odm.prop
+COPY --from=redroid /system/build.prop /in/system.prop
 COPY --from=ndk /ndk_translation.prop /in/
+COPY build/boot-props.sh /
 RUN set -eux; \
     mkdir -p /out/vendor/bin /out/odm/etc; \
     grep -q '^    setprop ro.hardware.gralloc gbm$' /in/gpu_config.sh; \
@@ -330,7 +332,8 @@ RUN set -eux; \
     if [ "$CODEC2" = on ] && ! grep -qx 'ro.boot.use_redroid_c2=1' /out/vendor/build.prop; then echo 'ro.boot.use_redroid_c2=1' >> /out/vendor/build.prop; fi; \
     echo 'service.adb.root=1' >> /out/vendor/build.prop; \
     printf 'ro.logd.kernel=false\nro.logd.auditd=false\n' >> /out/vendor/build.prop; \
-    [ "$CAMERA" != on ] || [ "$CAMERA_LAZY" != on ] || echo 'ro.camera.enableLazyHal=true' >> /out/vendor/build.prop
+    [ "$CAMERA" != on ] || [ "$CAMERA_LAZY" != on ] || echo 'ro.camera.enableLazyHal=true' >> /out/vendor/build.prop; \
+    sh /boot-props.sh /out/vendor/build.prop /in/system.prop
 
 FROM --platform=$BUILDPLATFORM ${DEBIAN_IMAGE} AS uffd-gc-build
 COPY --from=redroid /system/product/etc/build.prop /in/

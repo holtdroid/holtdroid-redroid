@@ -279,6 +279,13 @@ What the image changes on top of redroid:
     waits for (`#PING`). netd's iptables rules did nothing on such kernels
     before either; now they cost nothing. On kernels with the tables loaded
     nothing changes.
+  - **`pm.dexopt.first-boot=skip`** in the vendor `build.prop` on Android
+    12–16 (`build/boot-props.sh`; the system one says `verify`), so
+    system_server's main thread doesn't spend about 1.1 s verifying 18
+    APEX apps and WebView's 32-bit half before it goes on. Those apps
+    verify on first start instead. Android 11 keeps `verify`: its package
+    manager rejects `skip` as an unknown compiler filter and system_server
+    would crash at startup. Being measured; drop the line to go back.
 
 Android 12–16 publish `linux/amd64` and `linux/arm64` multi-arch images.
 The `linux/arm64` builds use redroid's `_64only` base images (`arm64-v8a` only,
