@@ -277,6 +277,8 @@ RUN set -eux; \
     sh /rro/overlay.sh /rro/webview.xml HoltdroidWebView /rro/webview-res; \
     sh /rro/overlay.sh /rro/wallpaper.xml HoltdroidWallpaper /rro/wallpaper-res; \
     sh /rro/overlay.sh /rro/launcher.xml HoltdroidLauncher /rro/launcher-res; \
+    aapt2 dump resources /in/framework-res.apk | grep -q 'dimen/status_bar_height_portrait'; \
+    sh /rro/overlay.sh /rro/bars.xml HoltdroidBars /rro/bars-res; \
     sh /rro/provisioned.sh; \
     scr=$(find /in/tethering -path '*/priv-app/ServiceConnectivityResources*/*.apk' | head -1); \
     if [ -z "$scr" ] && ls /in/tethering/*.apex >/dev/null 2>&1; then \
@@ -383,6 +385,7 @@ COPY --from=vendor --chown=0:0 --chmod=600 /out/odm/etc/build.prop /odm/etc/buil
 COPY --from=uffd-gc --chown=0:0 / /
 COPY --chown=0:2000 --chmod=755 vendor/bin/redroid.c2.sh /vendor/bin/redroid.c2.sh
 COPY --chown=0:0 --chmod=644 vendor/etc/init/holtdroid-c2.rc /vendor/etc/init/holtdroid-c2.rc
+COPY --chown=0:0 --chmod=644 vendor/etc/init/holtdroid-bars.rc /vendor/etc/init/holtdroid-bars.rc
 COPY --from=webview --chown=0:0 --chmod=644 /out/webview.apk /system/product/app/webview/webview.apk
 COPY --from=vulkan --chown=0:0 --chmod=644 / /vendor/lib64/hw/
 COPY --from=bluetooth --chown=0:0 --chmod=644 / /vendor/etc/permissions/

@@ -245,6 +245,15 @@ What the image changes on top of redroid:
   `search_container_workspace` into an empty view, so the first home
   screen has no search bar. Holtdroid's agent clears the home screen and
   pins the app under test on it (Holtdroid decision #126).
+- **Minimal system bars, on request**: the boot argument
+  `androidboot.holtdroid_bars=minimal` hides the navigation bar
+  (`qemu.hw.mainkeys=1`, set by `vendor/etc/init/holtdroid-bars.rc` before
+  the framework starts), shrinks the status bar to 8 dp with a static overlay
+  that only applies while `ro.boot.holtdroid_bars` is `minimal`
+  (`build/rro/bars.xml`), and after boot disables the clock, the system and
+  notification icons and the notification shade with
+  `cmd statusbar send-disable-flag` (Android 12+). For hosts that draw their
+  own controls; without the argument nothing changes.
 
 - **Less work at boot.** Every session boots Android on a fresh `/data`,
   so first-boot costs come back each time:

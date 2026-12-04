@@ -17,7 +17,8 @@ vendor/bin/redroid.c2.sh          replaces redroid's Codec2 switch
 vendor/etc/init/holtdroid-c2.rc   runs it (the Android 12 base has no redroid.c2.rc)
 vendor/bin/holtdroid-wifi.sh      simulated Wi-Fi: hwsim radios, router namespace, access point
 vendor/etc/init/holtdroid-wifi.rc its init service (wpa_supplicant's stanza is added from the emulator's)
-build/rro/                        static overlays: no eth0, Google WebView as a provider, the logo wallpaper, no search bar on the home screen, a provisioned SettingsProvider
+vendor/etc/init/holtdroid-bars.rc minimal system bars behind androidboot.holtdroid_bars=minimal
+build/rro/                        static overlays: no eth0, Google WebView as a provider, the logo wallpaper, no search bar on the home screen, a provisioned SettingsProvider, minimal system bars on request
 build/wallpaper.svg               source of build/rro/wallpaper-res/…/default_wallpaper.png (rsvg-convert)
 build/camera/                     the camera HAL (Android 13-16): hal.cpp, its init rc, VINTF manifest, camera feature, build.sh
 build/kernel-compat/              Android 16 on a mainline kernel: uname and ashmem shims, netbpfload service, rc patching
