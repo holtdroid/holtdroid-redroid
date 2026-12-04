@@ -49,6 +49,12 @@ What the image changes on top of redroid:
   image adds it (`CODEC2=off` in `versions/11.env` keeps Android 11 on OMX).
   The Android 12 base also lacks `redroid.c2.rc`, which runs the switch, so
   the image brings its own (`vendor/etc/init/holtdroid-c2.rc`).
+  Software rendering (`androidboot.redroid_gpu_mode=guest`) uses redroid's
+  own gralloc, which can't allocate BLOBs either (`fetch linear block
+  err = 14`, an empty stream), so there `redroid.c2.sh` drops the BLOB pool
+  (`debug.stagefright.c2-poolmask=327680`) when the container has
+  `/dev/dma_heap/system`, and the ION pool allocates from that heap.
+  Holtdroid's providers pass the heap with software rendering.
 - **ARM64 translation.** `libndk_translation` from the Google APIs emulator
   system image of the same API level, so APKs with only `arm64-v8a`
   libraries run. Executing ARM binaries as separate processes
