@@ -36,4 +36,12 @@
         <do-not-install-in user-type="FULL" />
         <do-not-install-in user-type="SYSTEM" />
     </install-in-user-type>
+    <install-in-user-type package="org.chromium.webview_shell">
+        <do-not-install-in user-type="FULL" />
+        <do-not-install-in user-type="SYSTEM" />
+    </install-in-user-type>
+    <install-in-user-type package="com.android.quicksearchbox">
+        <do-not-install-in user-type="FULL" />
+        <do-not-install-in user-type="SYSTEM" />
+    </install-in-user-type>
 </config>

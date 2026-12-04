@@ -262,7 +262,10 @@ What the image changes on top of redroid:
     `/system/etc/sysconfig` lists ManagedProvisioning, DeviceDiagnostics
     (trade-in mode), DynamicSystemInstallationService, OnDevicePersonalization
     and FederatedCompute, rkpd, NFC, the Health Connect
-    controller and Traceur with `do-not-install-in` the `FULL` and
+    controller, Traceur, WebView Shell (`Browser2`) and QuickSearchBox
+    (Holtdroid sessions have Chromium and the WebView test browser, and
+    the home screen's search bar is already gone) with
+    `do-not-install-in` the `FULL` and
     `SYSTEM` user types. Android enforces the user-type allowlist
     (`config_userTypePackageWhitelistMode` 13, which the `rro` stage checks),
     and a `do-not-install-in` entry wins over any allow entry and over the
